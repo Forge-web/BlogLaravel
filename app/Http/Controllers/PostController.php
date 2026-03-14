@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -14,9 +15,11 @@ class PostController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(): View
+    
+    public function index(Request $request): View
     {
-        $post = Post::latest()->paginate(5);
+        $post = Post::latest()->paginate(6);
+
         return view('admin.posts.index', compact('post'));
     }
 
@@ -41,7 +44,13 @@ class PostController extends Controller
             'is_published' => 'nullable',
             'created_at' => 'nullable',
             'user_id' => 'nullable',
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
         ]);
+
+        if ($request->hasFile('image')) {
+            $data['image'] = $request->file('image')->store('posts', 'public');
+        }
+
         $slugBase = Str::slug($data['title']);
         $slug = $slugBase . '-' . rand(1, 999999);
         
@@ -84,7 +93,22 @@ class PostController extends Controller
             'is_published' => 'nullable',
             'created_at' => 'nullable',
             'user_id' => 'nullable',
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
+            'remove_image' => ['sometimes', 'boolean'],
         ]);
+
+        if ($request->boolean('remove_image') && $post->image) {
+            Storage::disk('public')->delete($post->image);
+            $data['image'] = null;
+        }
+
+        if ($request->hasFile('image')) {
+            if ($post->image) {
+                Storage::disk('public')->delete($post->image);
+            }
+
+            $data['image'] = $request->file('image')->store('posts', 'public');
+        }
         
         $post->update($data);
 

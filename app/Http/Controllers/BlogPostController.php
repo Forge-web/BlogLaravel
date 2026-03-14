@@ -9,14 +9,19 @@ use Illuminate\View\View;
 
 class BlogPostController extends Controller
 {
-    public function index(): View {
-        $posts = Post::where(
-                'is_published',
-                1
-            )->orderBy(
-                'created_at',
-                'desc'
-            )->paginate(6);
+    public function index(Request $request): View {
+        $query = Post::query()->where('is_published', true);
+
+        if ($search = trim((string)$request->get('q') )) {
+            $query->where(function ($q) use ($search){
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('body', 'like', "%{$search}%");
+            });
+        }
+
+        $posts = $query->orderByDesc('created_at')
+            ->paginate(6)
+            ->withQueryString();
 
         return view('posts.index', compact('posts'));
     }

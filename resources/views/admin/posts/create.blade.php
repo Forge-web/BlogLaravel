@@ -5,8 +5,17 @@
 @section('content')
     <h1 class="text-xl font-bold">Новый пост</h1>
 
-    <form class="glass rounded-2xl p-6 border border-white/10 space-y-5 flex flex-col gap-3" action="{{ route('admin.posts.store') }}" method="POST">
+    <form class="glass rounded-2xl p-6 border border-white/10 space-y-5 flex flex-col gap-3" action="{{ route('admin.posts.store') }}" method="POST" enctype="multipart/form-data">
         @csrf
+
+        <div class="flex flex-col">
+            <label class="label">Изображение</label>
+            <input type="file" name="image" accept="image/*" class="cursor-pointer mt-1 block w-full rounded border border-white/10 bg-gray-900/40 p-2" />
+            @error('image')
+                <p class="text-red-400 text-sm mt-1">{{ $message }}</p>
+            @enderror
+        </div>
+
         <div class="flex flex-col">
             <label class="label">Заголовок</label>
             <input name="title" class="input border px-3 py-1 rounded-xl" />
