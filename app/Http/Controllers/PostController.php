@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Post;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StorePostRequest;
+use App\Http\Requests\UpdatePostRequest;
+use App\Repositories\Interfaces\PostRepositoryInterface;
+use App\Service\PostService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,13 +16,15 @@ use Illuminate\View\View;
 
 class PostController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    
+
+    public function __construct(
+        private PostService $service,
+        private PostRepositoryInterface $repository
+    ){}
+
     public function index(Request $request): View
     {
-        $post = Post::latest()->paginate(6);
+        $post = $this->repository->getPaginated(6);
 
         return view('admin.posts.index', compact('post'));
     }
@@ -34,29 +40,11 @@ class PostController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request): RedirectResponse
+    public function store(StorePostRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'title' => 'required|min:3',
-            'slug' => 'nullable',
-            'excerpt' => 'required|min:10',
-            'body' => 'required|min:10',
-            'is_published' => 'nullable',
-            'created_at' => 'nullable',
-            'user_id' => 'nullable',
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
-        ]);
 
-        if ($request->hasFile('image')) {
-            $data['image'] = $request->file('image')->store('posts', 'public');
-        }
+        $this->service->create($request->validated());    
 
-        $slugBase = Str::slug($data['title']);
-        $slug = $slugBase . '-' . rand(1, 999999);
-        
-        $data['slug'] = $slug;
-
-        Post::create($data);
         return redirect()->route(
             'admin.posts.index'
             )->with(
@@ -84,33 +72,9 @@ class PostController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Post $post): RedirectResponse
+    public function update(UpdatePostRequest $request, Post $post): RedirectResponse
     {
-        $data = $request->validate([
-            'title' => 'required|min:3',
-            'excerpt' => 'required|min:10',
-            'body' => 'required|min:10',
-            'is_published' => 'nullable',
-            'created_at' => 'nullable',
-            'user_id' => 'nullable',
-            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:4096'],
-            'remove_image' => ['sometimes', 'boolean'],
-        ]);
-
-        if ($request->boolean('remove_image') && $post->image) {
-            Storage::disk('public')->delete($post->image);
-            $data['image'] = null;
-        }
-
-        if ($request->hasFile('image')) {
-            if ($post->image) {
-                Storage::disk('public')->delete($post->image);
-            }
-
-            $data['image'] = $request->file('image')->store('posts', 'public');
-        }
-        
-        $post->update($data);
+        $this->service->update($post, $request->validated());
 
         return redirect()
             ->route('admin.posts.index')
@@ -122,7 +86,7 @@ class PostController extends Controller
      */
     public function destroy(Post $post): RedirectResponse
     {
-        $post->delete();
+        $this->service->delete($post);
         return redirect()
             ->route('admin.posts.index')
             ->with('success', 'Пост успешно удален');
